@@ -1,0 +1,14 @@
+@extends('layouts.app', ['title' => 'Dashboard'])
+
+@section('content')
+    <div class="mb-8 flex flex-wrap items-center justify-between gap-4"><div><p class="text-sm font-medium text-cyan-700">Operations overview</p><h1 class="text-3xl font-bold tracking-tight">Dashboard</h1></div>@can('record-inventory')<a href="{{ route('inventory-transactions.create') }}" class="rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white">Record transaction</a>@endcan</div>
+    <div class="grid gap-4 sm:grid-cols-3">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Products</p><p class="mt-2 text-3xl font-bold">{{ $productCount }}</p></div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Active suppliers</p><p class="mt-2 text-3xl font-bold">{{ $activeSupplierCount }}</p></div>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5"><p class="text-sm text-amber-800">At or below reorder point</p><p class="mt-2 text-3xl font-bold text-amber-950">{{ $lowStockProducts->count() }}</p></div>
+    </div>
+    <div class="mt-6 grid gap-6 xl:grid-cols-2">
+        <section class="rounded-2xl border border-slate-200 bg-white"><div class="border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Low stock products</h2></div><div class="divide-y divide-slate-100">@forelse ($lowStockProducts->take(8) as $product)<div class="flex items-center justify-between px-5 py-3 text-sm"><span><span class="font-medium">{{ $product->product_name }}</span><span class="ml-2 text-slate-500">{{ $product->product_code }}</span></span><span class="font-semibold text-amber-700">{{ $product->inventoryStock?->quantity ?? '0.000' }} {{ $product->unit }}</span></div>@empty<div class="px-5 py-8 text-sm text-slate-500">No low stock products.</div>@endforelse</div></section>
+        <section class="rounded-2xl border border-slate-200 bg-white"><div class="border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Recent transactions</h2></div><div class="divide-y divide-slate-100">@forelse ($recentTransactions as $transaction)<a href="{{ route('inventory-transactions.show', $transaction) }}" class="flex items-center justify-between px-5 py-3 text-sm hover:bg-slate-50"><span><span class="font-medium">{{ $transaction->product->product_name }}</span><span class="ml-2 text-slate-500">{{ $transaction->transaction_number }}</span></span><span class="font-semibold {{ $transaction->movement_direction->isInbound() ? 'text-emerald-700' : 'text-rose-700' }}">{{ $transaction->movement_direction->isInbound() ? '+' : '-' }}{{ $transaction->quantity }}</span></a>@empty<div class="px-5 py-8 text-sm text-slate-500">No transactions recorded.</div>@endforelse</div></section>
+    </div>
+@endsection
