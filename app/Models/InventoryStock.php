@@ -22,6 +22,7 @@ class InventoryStock extends Model
     /** @var array<int, string> */
     protected $fillable = [
         'product_id',
+        'warehouse_id',
         'quantity',
     ];
 
@@ -41,5 +42,10 @@ class InventoryStock extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 }

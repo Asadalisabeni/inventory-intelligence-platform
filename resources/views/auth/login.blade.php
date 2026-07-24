@@ -16,6 +16,10 @@
             <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remember" value="1" class="rounded border-slate-300 text-cyan-600">Remember me</label>
             <button class="w-full rounded-lg bg-slate-950 px-4 py-2.5 font-semibold text-white hover:bg-slate-800">Sign in</button>
         </form>
+        <div class="mt-7 border-t border-slate-100 pt-5 text-center text-xs text-slate-500">
+            <p>Copyright © 2026 As'ad Alisabeni. AGPL-3.0-only; no warranty.</p>
+            <p class="mt-1"><a class="font-semibold text-cyan-700" href="https://github.com/Asadalisabeni/inventory-intelligence-platform" target="_blank" rel="noopener noreferrer">Corresponding source and license</a></p>
+        </div>
     </main>
 </body>
 </html>

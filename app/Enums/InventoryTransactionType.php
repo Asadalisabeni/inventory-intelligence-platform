@@ -12,6 +12,7 @@ enum InventoryTransactionType: string
     case INITIAL_STOCK = 'initial_stock';
     case GOODS_RECEIPT = 'goods_receipt';
     case GOODS_ISSUE = 'goods_issue';
+    case STOCK_TRANSFER = 'stock_transfer';
     case STOCK_ADJUSTMENT = 'stock_adjustment';
     case REVERSAL = 'reversal';
 
@@ -24,6 +25,7 @@ enum InventoryTransactionType: string
             self::INITIAL_STOCK => 'Initial Stock',
             self::GOODS_RECEIPT => 'Goods Receipt',
             self::GOODS_ISSUE => 'Goods Issue',
+            self::STOCK_TRANSFER => 'Stock Transfer',
             self::STOCK_ADJUSTMENT => 'Stock Adjustment',
             self::REVERSAL => 'Reversal',
         };
@@ -38,6 +40,7 @@ enum InventoryTransactionType: string
             self::INITIAL_STOCK => 'secondary',
             self::GOODS_RECEIPT => 'success',
             self::GOODS_ISSUE => 'danger',
+            self::STOCK_TRANSFER => 'info',
             self::STOCK_ADJUSTMENT => 'warning',
             self::REVERSAL => 'info',
         };
@@ -55,6 +58,7 @@ enum InventoryTransactionType: string
             self::INITIAL_STOCK,
             self::GOODS_RECEIPT => InventoryMovementDirection::IN,
             self::GOODS_ISSUE => InventoryMovementDirection::OUT,
+            self::STOCK_TRANSFER,
             self::STOCK_ADJUSTMENT,
             self::REVERSAL => null,
         };

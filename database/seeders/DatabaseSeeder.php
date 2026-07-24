@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
+            PermissionSeeder::class,
+            AccountSeeder::class,
             ProductSeeder::class,
             SupplierSeeder::class,
             InventoryTransactionSeeder::class,

@@ -66,6 +66,11 @@ class Product extends Model
         return $this->hasOne(InventoryStock::class);
     }
 
+    public function inventoryStocks(): HasMany
+    {
+        return $this->hasMany(InventoryStock::class);
+    }
+
     /**
      * Determine whether the product is active.
      */

@@ -28,6 +28,7 @@ class InventoryTransaction extends Model
         'transaction_number',
         'transaction_date',
         'product_id',
+        'warehouse_id',
         'supplier_id',
         'transaction_type',
         'movement_direction',
@@ -61,6 +62,11 @@ class InventoryTransaction extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     /**
@@ -123,6 +129,11 @@ class InventoryTransaction extends Model
     public function scopeForProduct(Builder $query, int $productId): Builder
     {
         return $query->where('product_id', $productId);
+    }
+
+    public function scopeForWarehouse(Builder $query, int $warehouseId): Builder
+    {
+        return $query->where('warehouse_id', $warehouseId);
     }
 
     /**
