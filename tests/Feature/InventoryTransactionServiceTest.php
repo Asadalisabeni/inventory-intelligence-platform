@@ -12,6 +12,7 @@ use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\InventoryTransactionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -143,5 +144,49 @@ class InventoryTransactionServiceTest extends TestCase
             'quantity' => '1',
             'unit' => 'BOX',
         ], $actor);
+    }
+
+    public function test_transfer_posts_paired_entries_and_updates_each_warehouse(): void
+    {
+        $source = Warehouse::defaultWarehouse();
+        $destination = Warehouse::query()->create([
+            'code' => 'SECONDARY',
+            'name' => 'Secondary Warehouse',
+            'is_active' => true,
+        ]);
+        $product = Product::factory()->create(['unit' => 'PCS']);
+        $actor = User::factory()->create();
+        $service = app(InventoryTransactionService::class);
+
+        $service->create([
+            'transaction_date' => now()->subDay(),
+            'warehouse_id' => $source->getKey(),
+            'product_id' => $product->getKey(),
+            'transaction_type' => InventoryTransactionType::INITIAL_STOCK,
+            'quantity' => '10',
+            'unit' => 'PCS',
+        ], $actor);
+
+        $transfer = $service->transfer([
+            'transfer_date' => now(),
+            'source_warehouse_id' => $source->getKey(),
+            'destination_warehouse_id' => $destination->getKey(),
+            'product_id' => $product->getKey(),
+            'quantity' => '3',
+            'unit' => 'PCS',
+            'notes' => 'Rebalance storage locations.',
+        ], $actor);
+
+        $this->assertSame('7.000', $service->currentStockForProduct($product->getKey(), $source->getKey()));
+        $this->assertSame('3.000', $service->currentStockForProduct($product->getKey(), $destination->getKey()));
+        $this->assertDatabaseCount('inventory_transactions', 3);
+        $this->assertDatabaseHas('inventory_transactions', [
+            'reference_number' => $transfer->transfer_number,
+            'movement_direction' => 'OUT',
+        ]);
+        $this->assertDatabaseHas('inventory_transactions', [
+            'reference_number' => $transfer->transfer_number,
+            'movement_direction' => 'IN',
+        ]);
     }
 }

@@ -1,0 +1,7 @@
+@extends('layouts.app', ['title' => 'Trial Balance'])
+@section('content')
+@php($debitTotal=$accounts->sum(fn($a)=>(float)($a->debit_total??0)))
+@php($creditTotal=$accounts->sum(fn($a)=>(float)($a->credit_total??0)))
+<div class="page-heading"><div><p class="eyebrow">Accounting</p><h1>Trial Balance</h1><p>Account-level debit and credit totals from posted journals.</p></div><span class="status-badge {{ round($debitTotal,2)===round($creditTotal,2) ? '!bg-emerald-100 !text-emerald-700' : '!bg-rose-100 !text-rose-700' }}">{{ round($debitTotal,2)===round($creditTotal,2) ? 'Balanced' : 'Out of balance' }}</span></div>
+<div class="table-shell"><table class="data-table"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>@foreach($accounts as $account)<tr><td class="font-bold">{{ $account->code }}</td><td>{{ $account->name }}</td><td>{{ $account->type }}</td><td class="text-right">{{ number_format((float)($account->debit_total??0),2) }}</td><td class="text-right">{{ number_format((float)($account->credit_total??0),2) }}</td></tr>@endforeach</tbody><tfoot class="border-t-2 border-slate-200 font-black"><tr><td colspan="3" class="px-5 py-4">TOTAL</td><td class="px-5 py-4 text-right">{{ number_format($debitTotal,2) }}</td><td class="px-5 py-4 text-right">{{ number_format($creditTotal,2) }}</td></tr></tfoot></table></div>
+@endsection

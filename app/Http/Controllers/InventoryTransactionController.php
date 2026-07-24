@@ -11,6 +11,7 @@ use App\Http\Requests\StoreInventoryTransactionRequest;
 use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Services\InventoryTransactionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,20 +36,33 @@ class InventoryTransactionController extends Controller
         return view('inventory-transactions.create', [
             'products' => Product::query()->where('status', 'ACTIVE')->orderBy('product_name')->get(),
             'suppliers' => Supplier::query()->where('status', 'ACTIVE')->orderBy('company_name')->get(),
+            'warehouses' => Warehouse::query()->where('is_active', true)->orderBy('name')->get(),
             'types' => array_filter(
                 InventoryTransactionType::cases(),
-                static fn (InventoryTransactionType $type): bool => $type !== InventoryTransactionType::REVERSAL,
+                static fn (InventoryTransactionType $type): bool => ! in_array($type, [
+                    InventoryTransactionType::REVERSAL,
+                    InventoryTransactionType::STOCK_TRANSFER,
+                ], true),
             ),
         ]);
     }
 
     public function store(StoreInventoryTransactionRequest $request): RedirectResponse
     {
+        $type = InventoryTransactionType::from($request->string('transaction_type')->toString());
+        Gate::authorize(match ($type) {
+            InventoryTransactionType::INITIAL_STOCK,
+            InventoryTransactionType::GOODS_RECEIPT => 'inventory.stock-in',
+            InventoryTransactionType::GOODS_ISSUE => 'inventory.stock-out',
+            InventoryTransactionType::STOCK_ADJUSTMENT => 'inventory.adjustment',
+            default => 'inventory.view',
+        });
+
         try {
             $transaction = $this->transactions->create(
                 $request->validated(),
                 $request->user(),
-                Gate::forUser($request->user())->allows('override-negative-stock'),
+                Gate::forUser($request->user())->allows('inventory.override-negative'),
             );
         } catch (InvalidInventoryTransaction $exception) {
             return back()->withInput()->withErrors(['transaction' => $exception->getMessage()]);
@@ -74,7 +88,7 @@ class InventoryTransactionController extends Controller
             $reversal = $this->transactions->reverse(
                 $inventoryTransaction,
                 $request->user(),
-                Gate::forUser($request->user())->allows('override-negative-stock'),
+                Gate::forUser($request->user())->allows('inventory.override-negative'),
                 $request->string('notes')->toString(),
             );
         } catch (InvalidInventoryTransaction $exception) {

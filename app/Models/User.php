@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\UserRole;
+use Illuminate\Support\Facades\Cache;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -44,5 +45,27 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
+    }
+
+    public function hasPermission(string $ability): bool
+    {
+        $permissions = Cache::remember(
+            "role-permissions:{$this->role->value}",
+            now()->addMinutes(10),
+            fn (): array => RolePermission::query()
+                ->where('role', $this->role->value)
+                ->where('allowed', true)
+                ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                ->pluck('permissions.slug')
+                ->all(),
+        );
+
+        return in_array($ability, $permissions, true);
+    }
+
+    public static function forgetRolePermissionCache(UserRole|string $role): void
+    {
+        $value = $role instanceof UserRole ? $role->value : $role;
+        Cache::forget("role-permissions:{$value}");
     }
 }

@@ -1,0 +1,9 @@
+@extends('layouts.app', ['title' => 'Receive Goods'])
+@section('content')
+<div class="page-heading"><div><p class="eyebrow">Purchasing</p><h1>Receive Goods</h1><p>Post a partial or complete PO receipt to a warehouse.</p></div></div>
+<form method="POST" action="{{ route('goods-receipts.store') }}" class="panel max-w-4xl p-6">@csrf<div class="grid gap-5 md:grid-cols-2">
+<label class="text-sm font-semibold md:col-span-2">Purchase order<select class="mt-1 w-full" name="purchase_order_id" required><option value="">Select open order</option>@foreach($orders as $order)<option value="{{ $order->id }}" @selected(old('purchase_order_id')==$order->id)>{{ $order->order_number }} — {{ $order->product->product_name }} / {{ $order->supplier->getDisplayName() }} (remaining {{ number_format((float)$order->quantity-(float)$order->received_quantity,3) }} {{ $order->unit }})</option>@endforeach</select></label>
+<label class="text-sm font-semibold">Warehouse<select class="mt-1 w-full" name="warehouse_id" required>@foreach($warehouses as $warehouse)<option value="{{ $warehouse->id }}" @selected(old('warehouse_id')==$warehouse->id)>{{ $warehouse->code }} — {{ $warehouse->name }}</option>@endforeach</select></label><label class="text-sm font-semibold">Receipt date<input class="mt-1 w-full" type="datetime-local" name="transaction_date" value="{{ old('transaction_date',now()->format('Y-m-d\TH:i')) }}" required></label>
+<label class="text-sm font-semibold">Received quantity<input class="mt-1 w-full" type="number" min="0.001" step="0.001" name="quantity" value="{{ old('quantity') }}" required></label><label class="text-sm font-semibold md:col-span-2">Receiving notes / document evidence<textarea class="mt-1 w-full" name="notes" rows="4" required>{{ old('notes') }}</textarea></label>
+</div><div class="mt-6 flex gap-3"><button class="btn-primary">Post receipt</button><a class="btn-secondary" href="{{ route('goods-receipts.index') }}">Cancel</a></div></form>
+@endsection

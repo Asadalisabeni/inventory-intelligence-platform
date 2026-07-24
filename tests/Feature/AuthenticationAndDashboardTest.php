@@ -8,11 +8,18 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Database\Seeders\PermissionSeeder;
 use Tests\TestCase;
 
 class AuthenticationAndDashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PermissionSeeder::class);
+    }
 
     public function test_a_user_can_sign_in_and_reach_the_dashboard(): void
     {
@@ -39,10 +46,12 @@ class AuthenticationAndDashboardTest extends TestCase
         $manager = User::factory()->create(['role' => UserRole::WAREHOUSE_MANAGER]);
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
 
-        $this->assertTrue($manager->can('record-inventory'));
-        $this->assertTrue($manager->can('reverse-inventory'));
-        $this->assertTrue($manager->can('override-negative-stock'));
-        $this->assertTrue($admin->can('record-inventory'));
-        $this->assertFalse($admin->can('reverse-inventory'));
+        $this->assertTrue($manager->can('inventory.stock-in'));
+        $this->assertTrue($manager->can('inventory.stock-out'));
+        $this->assertTrue($manager->can('inventory.adjustment'));
+        $this->assertTrue($manager->can('inventory.reverse'));
+        $this->assertTrue($manager->can('inventory.override-negative'));
+        $this->assertTrue($manager->can('purchasing.supplier'));
+        $this->assertTrue($admin->can('inventory.reverse'));
     }
 }

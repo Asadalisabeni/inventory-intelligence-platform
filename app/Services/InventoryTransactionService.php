@@ -10,9 +10,11 @@ use App\Enums\InventoryMovementDirection;
 use App\Enums\InventoryTransactionType;
 use App\Models\InventoryStock;
 use App\Models\InventoryTransaction;
+use App\Models\InventoryTransfer;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -75,11 +77,15 @@ class InventoryTransactionService
     /**
      * Get the materialized current stock of a product.
      */
-    public function currentStockForProduct(int $productId): string
+    public function currentStockForProduct(int $productId, ?int $warehouseId = null): string
     {
-        return (string) (InventoryStock::query()
-            ->where('product_id', $productId)
-            ->value('quantity') ?? '0.000');
+        $query = InventoryStock::query()->where('product_id', $productId);
+
+        if ($warehouseId !== null) {
+            $query->where('warehouse_id', $warehouseId);
+        }
+
+        return number_format((float) $query->sum('quantity'), 3, '.', '');
     }
 
     /**
@@ -119,8 +125,9 @@ class InventoryTransactionService
 
             $this->assertProductUnit($product, $data['unit'] ?? null);
 
+            $warehouse = $this->lockedWarehouse($data['warehouse_id'] ?? null);
             $supplier = $this->lockedSupplier($data['supplier_id'] ?? null, $type);
-            $stock = $this->lockedStock($product);
+            $stock = $this->lockedStock($product, $warehouse->getKey());
             $currentQuantity = $this->toMilliunits($stock->quantity, true, true);
             $transactionDate = $this->transactionDate($data['transaction_date'] ?? null);
 
@@ -134,6 +141,7 @@ class InventoryTransactionService
 
             $this->assertStockIsAllowed(
                 $product->getKey(),
+                $warehouse->getKey(),
                 $transactionDate,
                 $signedQuantity,
                 $mayOverrideNegativeStock,
@@ -143,6 +151,7 @@ class InventoryTransactionService
                 'transaction_number' => $this->newTransactionNumber(),
                 'transaction_date' => $transactionDate,
                 'product_id' => $product->getKey(),
+                'warehouse_id' => $warehouse->getKey(),
                 'supplier_id' => $supplier?->getKey(),
                 'transaction_type' => $type,
                 'movement_direction' => $direction,
@@ -158,7 +167,112 @@ class InventoryTransactionService
                 'quantity' => $this->fromMilliunits($currentQuantity + $signedQuantity),
             ])->save();
 
-            return $transaction->load(['product', 'supplier', 'createdBy']);
+            return $transaction->load(['product', 'warehouse', 'supplier', 'createdBy']);
+        }, attempts: 3);
+    }
+
+    /**
+     * Move inventory atomically between two warehouses.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function transfer(
+        array $data,
+        User $actor,
+        bool $mayOverrideNegativeStock = false,
+    ): InventoryTransfer {
+        return DB::transaction(function () use ($data, $actor, $mayOverrideNegativeStock): InventoryTransfer {
+            $sourceId = $this->requiredId($data['source_warehouse_id'] ?? null, 'source warehouse');
+            $destinationId = $this->requiredId($data['destination_warehouse_id'] ?? null, 'destination warehouse');
+
+            if ($sourceId === $destinationId) {
+                throw new InvalidInventoryTransaction('Source and destination warehouses must be different.');
+            }
+
+            $warehouses = Warehouse::query()
+                ->whereIn('id', [$sourceId, $destinationId])
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($warehouses->count() !== 2) {
+                throw new InvalidInventoryTransaction('Both warehouses must be active.');
+            }
+
+            $product = Product::query()
+                ->lockForUpdate()
+                ->findOrFail($this->requiredId($data['product_id'] ?? null, 'product'));
+
+            if (! $product->isActive()) {
+                throw new InvalidInventoryTransaction('Only active products may be transferred.');
+            }
+
+            $this->assertProductUnit($product, $data['unit'] ?? null);
+            $quantity = $this->toMilliunits($data['quantity'] ?? null);
+            $transactionDate = $this->transactionDate($data['transfer_date'] ?? null);
+            $notes = $this->nullableTrimmed($data['notes'] ?? null);
+
+            if ($notes === null) {
+                throw new InvalidInventoryTransaction('A transfer reason is required.');
+            }
+
+            $sourceStock = $this->lockedStock($product, $sourceId);
+            $destinationStock = $this->lockedStock($product, $destinationId);
+            $sourceQuantity = $this->toMilliunits($sourceStock->quantity, true, true);
+            $destinationQuantity = $this->toMilliunits($destinationStock->quantity, true, true);
+
+            $this->assertStockIsAllowed(
+                $product->getKey(),
+                $sourceId,
+                $transactionDate,
+                -$quantity,
+                $mayOverrideNegativeStock,
+            );
+
+            $transferNumber = 'TRF-'.Str::ulid()->toBase32();
+            $transfer = InventoryTransfer::query()->create([
+                'transfer_number' => $transferNumber,
+                'transfer_date' => $transactionDate,
+                'source_warehouse_id' => $sourceId,
+                'destination_warehouse_id' => $destinationId,
+                'product_id' => $product->getKey(),
+                'quantity' => $this->fromMilliunits($quantity),
+                'unit' => $product->unit,
+                'status' => 'COMPLETED',
+                'notes' => $notes,
+                'created_by' => $actor->getKey(),
+            ]);
+
+            foreach ([
+                [$sourceId, InventoryMovementDirection::OUT],
+                [$destinationId, InventoryMovementDirection::IN],
+            ] as [$warehouseId, $direction]) {
+                InventoryTransaction::query()->create([
+                    'transaction_number' => $this->newTransactionNumber(),
+                    'transaction_date' => $transactionDate,
+                    'product_id' => $product->getKey(),
+                    'warehouse_id' => $warehouseId,
+                    'transaction_type' => InventoryTransactionType::STOCK_TRANSFER,
+                    'movement_direction' => $direction,
+                    'quantity' => $this->fromMilliunits($quantity),
+                    'unit' => $product->unit,
+                    'reference_type' => 'STOCK_TRANSFER',
+                    'reference_number' => $transferNumber,
+                    'notes' => $notes,
+                    'created_by' => $actor->getKey(),
+                ]);
+            }
+
+            $sourceStock->forceFill([
+                'quantity' => $this->fromMilliunits($sourceQuantity - $quantity),
+            ])->save();
+            $destinationStock->forceFill([
+                'quantity' => $this->fromMilliunits($destinationQuantity + $quantity),
+            ])->save();
+
+            return $transfer->load(['sourceWarehouse', 'destinationWarehouse', 'product', 'createdBy']);
         }, attempts: 3);
     }
 
@@ -189,7 +303,7 @@ class InventoryTransactionService
             $product = Product::query()
                 ->lockForUpdate()
                 ->findOrFail($original->product_id);
-            $stock = $this->lockedStock($product);
+            $stock = $this->lockedStock($product, $original->warehouse_id);
             $currentQuantity = $this->toMilliunits($stock->quantity, true, true);
             $quantity = $this->toMilliunits($original->quantity);
             $direction = $original->movement_direction->opposite();
@@ -198,6 +312,7 @@ class InventoryTransactionService
 
             $this->assertStockIsAllowed(
                 $product->getKey(),
+                $original->warehouse_id,
                 $transactionDate,
                 $signedQuantity,
                 $mayOverrideNegativeStock,
@@ -207,6 +322,7 @@ class InventoryTransactionService
                 'transaction_number' => $this->newTransactionNumber(),
                 'transaction_date' => $transactionDate,
                 'product_id' => $product->getKey(),
+                'warehouse_id' => $original->warehouse_id,
                 'supplier_id' => $original->supplier_id,
                 'transaction_type' => InventoryTransactionType::REVERSAL,
                 'movement_direction' => $direction,
@@ -223,7 +339,7 @@ class InventoryTransactionService
                 'quantity' => $this->fromMilliunits($currentQuantity + $signedQuantity),
             ])->save();
 
-            return $reversal->load(['product', 'supplier', 'createdBy', 'reversalOf']);
+            return $reversal->load(['product', 'warehouse', 'supplier', 'createdBy', 'reversalOf']);
         }, attempts: 3);
     }
 
@@ -234,6 +350,7 @@ class InventoryTransactionService
     {
         return InventoryTransaction::query()->with([
             'product',
+            'warehouse',
             'supplier',
             'createdBy',
             'reversalOf',
@@ -285,10 +402,29 @@ class InventoryTransactionService
         return $supplier;
     }
 
-    private function lockedStock(Product $product): InventoryStock
+    private function lockedWarehouse(mixed $warehouseId): Warehouse
+    {
+        if ($warehouseId === null || $warehouseId === '') {
+            $warehouseId = Warehouse::defaultWarehouse()->getKey();
+        }
+
+        $warehouse = Warehouse::query()
+            ->where('is_active', true)
+            ->lockForUpdate()
+            ->find($this->requiredId($warehouseId, 'warehouse'));
+
+        if ($warehouse === null) {
+            throw new InvalidInventoryTransaction('The selected warehouse is not active.');
+        }
+
+        return $warehouse;
+    }
+
+    private function lockedStock(Product $product, int $warehouseId): InventoryStock
     {
         $stock = InventoryStock::query()
             ->where('product_id', $product->getKey())
+            ->where('warehouse_id', $warehouseId)
             ->lockForUpdate()
             ->first();
 
@@ -300,11 +436,13 @@ class InventoryTransactionService
         // predate the inventory_stocks migration.
         InventoryStock::query()->create([
             'product_id' => $product->getKey(),
+            'warehouse_id' => $warehouseId,
             'quantity' => '0.000',
         ]);
 
         return InventoryStock::query()
             ->where('product_id', $product->getKey())
+            ->where('warehouse_id', $warehouseId)
             ->lockForUpdate()
             ->firstOrFail();
     }
@@ -385,6 +523,7 @@ class InventoryTransactionService
 
     private function assertStockIsAllowed(
         int $productId,
+        int $warehouseId,
         CarbonImmutable $transactionDate,
         int $signedQuantity,
         bool $mayOverrideNegativeStock,
@@ -398,6 +537,7 @@ class InventoryTransactionService
 
         $transactions = InventoryTransaction::query()
             ->forProduct($productId)
+            ->forWarehouse($warehouseId)
             ->orderBy('transaction_date')
             ->orderBy('id')
             ->get(['transaction_date', 'movement_direction', 'quantity']);

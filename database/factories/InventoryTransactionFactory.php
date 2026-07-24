@@ -26,9 +26,12 @@ class InventoryTransactionFactory extends Factory
      */
     public function definition(): array
     {
-        $transactionType = fake()->randomElement(
-            InventoryTransactionType::cases()
-        );
+        $transactionType = fake()->randomElement([
+            InventoryTransactionType::INITIAL_STOCK,
+            InventoryTransactionType::GOODS_RECEIPT,
+            InventoryTransactionType::GOODS_ISSUE,
+            InventoryTransactionType::STOCK_ADJUSTMENT,
+        ]);
 
         $movementDirection = match ($transactionType) {
             InventoryTransactionType::INITIAL_STOCK,
@@ -43,6 +46,8 @@ class InventoryTransactionFactory extends Factory
                     InventoryMovementDirection::IN,
                     InventoryMovementDirection::OUT,
                 ]),
+
+            default => throw new \LogicException('Unsupported factory transaction type.'),
         };
 
         $referenceType = match ($transactionType) {
@@ -57,6 +62,8 @@ class InventoryTransactionFactory extends Factory
 
             InventoryTransactionType::STOCK_ADJUSTMENT
                 => 'ADJUSTMENT',
+
+            default => throw new \LogicException('Unsupported factory transaction type.'),
         };
 
         $referenceNumber = match ($referenceType) {

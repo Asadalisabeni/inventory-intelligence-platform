@@ -21,10 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('manage-users', static fn (User $user): bool => $user->role->canManageUsers());
-        Gate::define('manage-master-data', static fn (User $user): bool => $user->role->canManageMasterData());
-        Gate::define('record-inventory', static fn (User $user): bool => $user->role->canRecordInventory());
-        Gate::define('reverse-inventory', static fn (User $user): bool => $user->role->canReverseInventory());
-        Gate::define('override-negative-stock', static fn (User $user): bool => $user->role->canOverrideNegativeStock());
+        Gate::before(
+            static fn (User $user, string $ability): bool => $user->hasPermission($ability)
+        );
     }
 }

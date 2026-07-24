@@ -4,6 +4,34 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: Inter, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --color-brand-navy: #26394d;
+    --color-brand-blue: #2fa7e3;
+}
+
+@layer base {
+    body { @apply antialiased; }
+    input:not([type='checkbox']):not([type='radio']), select, textarea {
+        @apply rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-3 focus:ring-sky-100;
+    }
+    button, a { @apply transition; }
+}
+
+@layer components {
+    .panel { @apply rounded-2xl border border-slate-100 bg-white shadow-sm; }
+    .page-heading { @apply mb-7 flex flex-wrap items-end justify-between gap-4; }
+    .page-heading h1 { @apply text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl; }
+    .page-heading p:not(.eyebrow) { @apply mt-1 text-sm text-slate-500; }
+    .eyebrow { @apply mb-1 text-xs font-bold uppercase tracking-[0.18em] text-sky-600; }
+    .btn-primary { @apply inline-flex items-center justify-center rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-sky-600 focus:ring-3 focus:ring-sky-200; }
+    .btn-secondary { @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50; }
+    .btn-danger { @apply inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50; }
+    .table-shell { @apply overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm; }
+    .data-table { @apply w-full text-left text-sm; }
+    .data-table thead { @apply bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-500; }
+    .data-table th { @apply px-5 py-3.5; }
+    .data-table td { @apply px-5 py-4 align-top; }
+    .data-table tbody { @apply divide-y divide-slate-100; }
+    .data-table tbody tr { @apply hover:bg-sky-50/30; }
+    .status-badge { @apply inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600; }
 }

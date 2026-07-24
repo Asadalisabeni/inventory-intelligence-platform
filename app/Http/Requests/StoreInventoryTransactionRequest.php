@@ -83,6 +83,12 @@ class StoreInventoryTransactionRequest extends FormRequest
                 'decimal:0,3',
             ],
 
+            'warehouse_id' => [
+                'required',
+                'integer',
+                'exists:warehouses,id',
+            ],
+
             'physical_quantity' => [
                 'required_if:transaction_type,stock_adjustment',
                 'nullable',
