@@ -15,6 +15,10 @@ Copyright © 2026 As'ad Alisabeni.
 
 Role permissions can be changed from **User Management → Permissions**. Both Administrator and Warehouse Manager receive every permission by default; the permission matrix can be changed without editing source code.
 
+## Architecture documentation
+
+- [Inventory Service Design Specification](docs/architecture/Inventory_Service_Design_Specification.md) — as-built contracts, invariants, concurrency controls, integration flows, recovery procedures, and extension rules for the inventory domain service.
+
 ## Local setup (Laragon)
 
 Requirements: PHP 8.3+, MySQL, Composer, Node.js, and npm.
